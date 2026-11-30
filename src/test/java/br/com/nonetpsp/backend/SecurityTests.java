@@ -68,4 +68,14 @@ class SecurityTests {
 
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
     }
+
+    @Test
+    void deveExigirSessaoNaGestaoDeUsuarios() {
+
+        ResponseEntity<String> response = restTemplate.getForEntity(
+                "/api/usuarios",
+                String.class);
+
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+    }
 }

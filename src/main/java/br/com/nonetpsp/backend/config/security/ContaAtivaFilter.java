@@ -54,7 +54,7 @@ public class ContaAtivaFilter extends OncePerRequestFilter {
 
     private boolean contaAtiva(String identificador) {
         try {
-            return usuarioRepository.existsByIdAndAtivoTrue(
+            return usuarioRepository.existsByIdAndAtivoTrueAndBloqueadoFalse(
                     Long.valueOf(identificador));
         } catch (NumberFormatException e) {
             return false;

@@ -1,15 +1,21 @@
 package br.com.nonetpsp.backend.service;
 
+import br.com.nonetpsp.backend.dto.UsuarioCadastroDTO;
+import br.com.nonetpsp.backend.dto.UsuarioEdicaoDTO;
 import br.com.nonetpsp.backend.entity.NivelAcesso;
 import br.com.nonetpsp.backend.entity.Usuario;
 import br.com.nonetpsp.backend.repository.UsuarioRepository;
 
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 @Service
@@ -18,6 +24,8 @@ public class UsuarioService {
     private static final int TAMANHO_MINIMO_SENHA = 12;
     private static final int TAMANHO_MAXIMO_SENHA = 72;
     private static final int TAMANHO_MAXIMO_NOME = 150;
+    private static final int TAMANHO_MAXIMO_EMAIL = 254;
+    private static final int TAMANHO_MAXIMO_NOME_USUARIO = 50;
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
@@ -33,7 +41,7 @@ public class UsuarioService {
     @Transactional(readOnly = true)
     public Optional<Usuario> buscarAtivoPorId(Long id) {
         return usuarioRepository.findById(id)
-                .filter(Usuario::isAtivo);
+                .filter(Usuario::isLiberado);
     }
 
     @Transactional
@@ -42,27 +50,15 @@ public class UsuarioService {
             String email,
             String senha) {
 
-        String nomeLimpo = nome == null ? "" : nome.trim();
-        String emailLimpo = email == null
-                ? ""
-                : email.trim().toLowerCase(Locale.ROOT);
+        String nomeLimpo = limparNome(nome);
+        String emailLimpo = limparEmail(email);
 
-        if (nomeLimpo.isEmpty() || nomeLimpo.length() > TAMANHO_MAXIMO_NOME) {
-            throw new IllegalArgumentException(
-                    "Informe o nome com até 150 caracteres.");
-        }
-
-        if (!emailLimpo.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+        if (emailLimpo == null) {
             throw new IllegalArgumentException(
                     "Informe um e-mail válido.");
         }
 
-        if (senha == null
-                || senha.length() < TAMANHO_MINIMO_SENHA
-                || senha.getBytes(StandardCharsets.UTF_8).length > TAMANHO_MAXIMO_SENHA) {
-            throw new IllegalArgumentException(
-                    "A senha precisa ter de 12 a 72 caracteres.");
-        }
+        validarSenha(senha);
 
         if (usuarioRepository.existsByNivelAcesso(NivelAcesso.SUPERADMINISTRADOR)) {
             throw new IllegalStateException(
@@ -82,5 +78,231 @@ public class UsuarioService {
         usuario.setAtivo(true);
 
         return usuarioRepository.save(usuario);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Usuario> listar(Long idOperador) {
+        exigirSuperadministrador(idOperador);
+        return usuarioRepository.findAll(Sort.by("nome"));
+    }
+
+    @Transactional
+    public Usuario cadastrar(Long idOperador, UsuarioCadastroDTO dados) {
+        exigirSuperadministrador(idOperador);
+
+        Usuario usuario = new Usuario();
+        preencher(
+                usuario,
+                dados.nome(),
+                dados.email(),
+                dados.nomeUsuario(),
+                dados.nivelAcesso());
+
+        validarSenha(dados.senha());
+        usuario.setSenhaHash(passwordEncoder.encode(dados.senha()));
+        usuario.setAtivo(true);
+
+        return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public Usuario editar(Long idOperador, Long id, UsuarioEdicaoDTO dados) {
+        exigirSuperadministrador(idOperador);
+        Usuario usuario = buscar(id);
+
+        if (usuario.getId().equals(idOperador)
+                && dados.nivelAcesso() != usuario.getNivelAcesso()) {
+            throw new IllegalStateException(
+                    "Você não pode mudar o próprio nível de acesso.");
+        }
+
+        preencher(
+                usuario,
+                dados.nome(),
+                dados.email(),
+                dados.nomeUsuario(),
+                dados.nivelAcesso());
+
+        return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public Usuario bloquear(Long idOperador, Long id) {
+        exigirSuperadministrador(idOperador);
+        Usuario usuario = buscar(id);
+        recusarPropriaConta(usuario, idOperador,
+                "Você não pode bloquear a própria conta.");
+
+        if (!usuario.isLiberado()) {
+            throw new IllegalStateException(
+                    "Só é possível bloquear uma conta ativa.");
+        }
+
+        usuario.setBloqueado(true);
+        return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public Usuario desbloquear(Long idOperador, Long id) {
+        exigirSuperadministrador(idOperador);
+        Usuario usuario = buscar(id);
+
+        if (!usuario.isAtivo() || !usuario.isBloqueado()) {
+            throw new IllegalStateException(
+                    "Esta conta não está bloqueada.");
+        }
+
+        usuario.setBloqueado(false);
+        return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public Usuario desativar(Long idOperador, Long id) {
+        exigirSuperadministrador(idOperador);
+        Usuario usuario = buscar(id);
+        recusarPropriaConta(usuario, idOperador,
+                "Você não pode desativar a própria conta.");
+
+        if (!usuario.isAtivo()) {
+            throw new IllegalStateException(
+                    "Esta conta já está inativa.");
+        }
+
+        usuario.setAtivo(false);
+        usuario.setBloqueado(false);
+        return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public Usuario reativar(Long idOperador, Long id) {
+        exigirSuperadministrador(idOperador);
+        Usuario usuario = buscar(id);
+
+        if (usuario.isAtivo()) {
+            throw new IllegalStateException(
+                    "Esta conta já está ativa.");
+        }
+
+        usuario.setAtivo(true);
+        return usuarioRepository.save(usuario);
+    }
+
+    private void exigirSuperadministrador(Long idOperador) {
+        usuarioRepository.findById(idOperador)
+                .filter(Usuario::isLiberado)
+                .filter(operador -> operador.getNivelAcesso() == NivelAcesso.SUPERADMINISTRADOR)
+                .orElseThrow(() -> new AccessDeniedException(
+                        "Acesso restrito ao superadministrador."));
+    }
+
+    private Usuario buscar(Long id) {
+        return usuarioRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Usuário não encontrado."));
+    }
+
+    private void recusarPropriaConta(Usuario usuario, Long idOperador, String mensagem) {
+        if (usuario.getId().equals(idOperador)) {
+            throw new IllegalStateException(mensagem);
+        }
+    }
+
+    private void preencher(
+            Usuario usuario,
+            String nome,
+            String email,
+            String nomeUsuario,
+            NivelAcesso nivelAcesso) {
+
+        String nomeLimpo = limparNome(nome);
+        String emailLimpo = limparEmail(email);
+        String nomeUsuarioLimpo = limparNomeUsuario(nomeUsuario);
+
+        if (emailLimpo == null && nomeUsuarioLimpo == null) {
+            throw new IllegalArgumentException(
+                    "Informe o e-mail ou o nome de usuário.");
+        }
+
+        if (nivelAcesso == null) {
+            throw new IllegalArgumentException(
+                    "Escolha o nível de acesso.");
+        }
+
+        if (emailLimpo != null && pertenceAOutro(
+                usuarioRepository.findByEmailIgnoreCase(emailLimpo), usuario)) {
+            throw new IllegalStateException(
+                    "Já existe um usuário com este e-mail.");
+        }
+
+        if (nomeUsuarioLimpo != null && pertenceAOutro(
+                usuarioRepository.findByNomeUsuarioIgnoreCase(nomeUsuarioLimpo), usuario)) {
+            throw new IllegalStateException(
+                    "Já existe um usuário com este nome de usuário.");
+        }
+
+        usuario.setNome(nomeLimpo);
+        usuario.setEmail(emailLimpo);
+        usuario.setNomeUsuario(nomeUsuarioLimpo);
+        usuario.setNivelAcesso(nivelAcesso);
+    }
+
+    private boolean pertenceAOutro(Optional<Usuario> encontrado, Usuario usuario) {
+        return encontrado
+                .filter(outro -> !outro.getId().equals(usuario.getId()))
+                .isPresent();
+    }
+
+    private String limparNome(String nome) {
+        String nomeLimpo = nome == null ? "" : nome.trim();
+
+        if (nomeLimpo.isEmpty() || nomeLimpo.length() > TAMANHO_MAXIMO_NOME) {
+            throw new IllegalArgumentException(
+                    "Informe o nome com até 150 caracteres.");
+        }
+
+        return nomeLimpo;
+    }
+
+    private String limparEmail(String email) {
+        String emailLimpo = email == null
+                ? ""
+                : email.trim().toLowerCase(Locale.ROOT);
+
+        if (emailLimpo.isEmpty()) {
+            return null;
+        }
+
+        if (emailLimpo.length() > TAMANHO_MAXIMO_EMAIL
+                || !emailLimpo.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            throw new IllegalArgumentException(
+                    "Informe um e-mail válido.");
+        }
+
+        return emailLimpo;
+    }
+
+    private String limparNomeUsuario(String nomeUsuario) {
+        String nomeUsuarioLimpo = nomeUsuario == null ? "" : nomeUsuario.trim();
+
+        if (nomeUsuarioLimpo.isEmpty()) {
+            return null;
+        }
+
+        if (nomeUsuarioLimpo.length() > TAMANHO_MAXIMO_NOME_USUARIO
+                || !nomeUsuarioLimpo.matches("[^@\\s]+")) {
+            throw new IllegalArgumentException(
+                    "O nome de usuário deve ter até 50 caracteres, sem @ e sem espaços.");
+        }
+
+        return nomeUsuarioLimpo;
+    }
+
+    private void validarSenha(String senha) {
+        if (senha == null
+                || senha.length() < TAMANHO_MINIMO_SENHA
+                || senha.getBytes(StandardCharsets.UTF_8).length > TAMANHO_MAXIMO_SENHA) {
+            throw new IllegalArgumentException(
+                    "A senha precisa ter de 12 a 72 caracteres.");
+        }
     }
 }

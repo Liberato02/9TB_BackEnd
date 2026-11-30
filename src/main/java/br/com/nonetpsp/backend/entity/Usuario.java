@@ -30,6 +30,9 @@ public class Usuario {
     @Column(name = "ativo", nullable = false)
     private boolean ativo = true;
 
+    @Column(name = "bloqueado", nullable = false)
+    private boolean bloqueado = false;
+
     @Column(name = "data_criacao", nullable = false, insertable = false, updatable = false)
     private LocalDateTime dataCriacao;
 
@@ -86,6 +89,18 @@ public class Usuario {
 
     public void setAtivo(boolean ativo) {
         this.ativo = ativo;
+    }
+
+    public boolean isBloqueado() {
+        return bloqueado;
+    }
+
+    public void setBloqueado(boolean bloqueado) {
+        this.bloqueado = bloqueado;
+    }
+
+    public boolean isLiberado() {
+        return ativo && !bloqueado;
     }
 
     public LocalDateTime getDataCriacao() {
