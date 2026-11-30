@@ -36,6 +36,7 @@ public class UsuarioDetailsService implements UserDetailsService {
         return User.withUsername(String.valueOf(usuario.getId()))
                 .password(usuario.getSenhaHash())
                 .disabled(!usuario.isAtivo())
+                .accountLocked(usuario.isBloqueado())
                 .roles(usuario.getNivelAcesso().name())
                 .build();
     }

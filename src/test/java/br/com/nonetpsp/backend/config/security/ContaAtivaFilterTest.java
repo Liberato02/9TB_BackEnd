@@ -53,7 +53,7 @@ class ContaAtivaFilterTest {
     @Test
     void deveSeguirQuandoContaEstaAtiva() throws Exception {
 
-        when(usuarioRepository.existsByIdAndAtivoTrue(7L)).thenReturn(true);
+        when(usuarioRepository.existsByIdAndAtivoTrueAndBloqueadoFalse(7L)).thenReturn(true);
 
         filtro.doFilter(requisicao, resposta, cadeia);
 
@@ -64,7 +64,7 @@ class ContaAtivaFilterTest {
     @Test
     void deveEncerrarSessaoQuandoContaFoiDesativada() throws Exception {
 
-        when(usuarioRepository.existsByIdAndAtivoTrue(7L)).thenReturn(false);
+        when(usuarioRepository.existsByIdAndAtivoTrueAndBloqueadoFalse(7L)).thenReturn(false);
 
         filtro.doFilter(requisicao, resposta, cadeia);
 

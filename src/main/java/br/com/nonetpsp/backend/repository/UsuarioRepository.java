@@ -25,5 +25,9 @@ public interface UsuarioRepository
 
     boolean existsByEmailIgnoreCase(String email);
 
-    boolean existsByIdAndAtivoTrue(Long id);
+    boolean existsByIdAndAtivoTrueAndBloqueadoFalse(Long id);
+
+    Optional<Usuario> findByEmailIgnoreCase(String email);
+
+    Optional<Usuario> findByNomeUsuarioIgnoreCase(String nomeUsuario);
 }
