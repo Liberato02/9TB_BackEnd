@@ -6,6 +6,9 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AccountStatusException;
+import org.springframework.security.authentication.AccountStatusUserDetailsChecker;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,7 +38,9 @@ public class SecurityConfig {
                         .successHandler((request, response, authentication) ->
                                 response.setStatus(HttpStatus.NO_CONTENT.value()))
                         .failureHandler((request, response, exception) ->
-                                response.setStatus(HttpStatus.UNAUTHORIZED.value()))
+                                response.setStatus(exception instanceof AccountStatusException
+                                        ? HttpStatus.LOCKED.value()
+                                        : HttpStatus.UNAUTHORIZED.value()))
                         .permitAll())
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/sair")
@@ -51,6 +56,22 @@ public class SecurityConfig {
                         AnonymousAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    @Bean
+    public DaoAuthenticationProvider authenticationProvider(
+            UsuarioDetailsService usuarioDetailsService,
+            PasswordEncoder passwordEncoder) {
+
+        DaoAuthenticationProvider provider =
+                new DaoAuthenticationProvider(usuarioDetailsService);
+
+        provider.setPasswordEncoder(passwordEncoder);
+        provider.setPreAuthenticationChecks(usuario -> {
+        });
+        provider.setPostAuthenticationChecks(new AccountStatusUserDetailsChecker());
+
+        return provider;
     }
 
     @Bean
