@@ -109,6 +109,7 @@ class UsuarioServiceTest {
         assertEquals("hash", usuario.getSenhaHash());
         assertEquals(NivelAcesso.FUNCIONARIO, usuario.getNivelAcesso());
         assertTrue(usuario.isLiberado());
+        assertTrue(usuario.isSenhaProvisoria());
     }
 
     @Test
@@ -198,6 +199,82 @@ class UsuarioServiceTest {
 
         usuarioService.reativar(1L, 5L);
         assertTrue(funcionario.isLiberado());
+    }
+
+    @Test
+    void deveRedefinirSenhaComoProvisoria() {
+
+        superadministrador(1L);
+        Usuario funcionario = usuario(5L, NivelAcesso.FUNCIONARIO);
+        when(usuarioRepository.findById(5L)).thenReturn(Optional.of(funcionario));
+
+        usuarioService.redefinirSenha(1L, 5L, "senha-bem-longa");
+
+        assertEquals("hash", funcionario.getSenhaHash());
+        assertTrue(funcionario.isSenhaProvisoria());
+    }
+
+    @Test
+    void deveRecusarRedefinirAPropriaSenha() {
+
+        superadministrador(1L);
+
+        assertThrows(IllegalStateException.class,
+                () -> usuarioService.redefinirSenha(1L, 1L, "senha-bem-longa"));
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void deveTrocarSenhaProvisoria() {
+
+        Usuario funcionario = usuario(5L, NivelAcesso.FUNCIONARIO);
+        funcionario.setSenhaHash("hash-provisorio");
+        funcionario.setSenhaProvisoria(true);
+        when(usuarioRepository.findById(5L)).thenReturn(Optional.of(funcionario));
+
+        usuarioService.trocarSenhaProvisoria(5L, "senha-bem-longa");
+
+        assertEquals("hash", funcionario.getSenhaHash());
+        assertFalse(funcionario.isSenhaProvisoria());
+    }
+
+    @Test
+    void deveRecusarTrocaQuandoSenhaNaoEProvisoria() {
+
+        Usuario funcionario = usuario(5L, NivelAcesso.FUNCIONARIO);
+        when(usuarioRepository.findById(5L)).thenReturn(Optional.of(funcionario));
+
+        assertThrows(IllegalStateException.class,
+                () -> usuarioService.trocarSenhaProvisoria(5L, "senha-bem-longa"));
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void deveAlterarSenhaComASenhaAtualCerta() {
+
+        Usuario funcionario = usuario(5L, NivelAcesso.FUNCIONARIO);
+        funcionario.setSenhaHash("hash-antigo");
+        when(usuarioRepository.findById(5L)).thenReturn(Optional.of(funcionario));
+        when(passwordEncoder.matches("senha-antiga-longa", "hash-antigo")).thenReturn(true);
+
+        usuarioService.alterarSenha(5L, "senha-antiga-longa", "senha-bem-longa");
+
+        assertEquals("hash", funcionario.getSenhaHash());
+    }
+
+    @Test
+    void deveRecusarAlterarComASenhaAtualErrada() {
+
+        Usuario funcionario = usuario(5L, NivelAcesso.FUNCIONARIO);
+        funcionario.setSenhaHash("hash-antigo");
+        when(usuarioRepository.findById(5L)).thenReturn(Optional.of(funcionario));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> usuarioService.alterarSenha(5L, "senha-errada-longa", "senha-bem-longa"));
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
     }
 
     private void superadministrador(Long id) {

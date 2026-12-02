@@ -12,6 +12,7 @@ public record UsuarioDTO(
         String nomeUsuario,
         NivelAcesso nivelAcesso,
         String situacao,
+        boolean senhaProvisoria,
         LocalDateTime dataCriacao) {
 
     public static UsuarioDTO de(Usuario usuario) {
@@ -26,6 +27,7 @@ public record UsuarioDTO(
                 usuario.getNomeUsuario(),
                 usuario.getNivelAcesso(),
                 situacao,
+                usuario.isSenhaProvisoria(),
                 usuario.getDataCriacao());
     }
 }

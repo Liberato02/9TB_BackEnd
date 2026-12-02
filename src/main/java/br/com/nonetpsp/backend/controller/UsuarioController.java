@@ -1,5 +1,6 @@
 package br.com.nonetpsp.backend.controller;
 
+import br.com.nonetpsp.backend.dto.NovaSenhaDTO;
 import br.com.nonetpsp.backend.dto.UsuarioCadastroDTO;
 import br.com.nonetpsp.backend.dto.UsuarioDTO;
 import br.com.nonetpsp.backend.dto.UsuarioEdicaoDTO;
@@ -84,6 +85,16 @@ public class UsuarioController {
             @PathVariable("id") Long id) {
 
         return UsuarioDTO.de(usuarioService.reativar(operador(authentication), id));
+    }
+
+    @PostMapping("/{id}/redefinir-senha")
+    public UsuarioDTO redefinirSenha(
+            Authentication authentication,
+            @PathVariable("id") Long id,
+            @RequestBody NovaSenhaDTO dados) {
+
+        return UsuarioDTO.de(usuarioService.redefinirSenha(
+                operador(authentication), id, dados.senha()));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

@@ -100,6 +100,7 @@ public class UsuarioService {
 
         validarSenha(dados.senha());
         usuario.setSenhaHash(passwordEncoder.encode(dados.senha()));
+        usuario.setSenhaProvisoria(true);
         usuario.setAtivo(true);
 
         return usuarioRepository.save(usuario);
@@ -185,6 +186,58 @@ public class UsuarioService {
 
         usuario.setAtivo(true);
         return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public Usuario redefinirSenha(Long idOperador, Long id, String senha) {
+        exigirSuperadministrador(idOperador);
+        Usuario usuario = buscar(id);
+        recusarPropriaConta(usuario, idOperador,
+                "Para trocar a própria senha, use Alterar senha.");
+
+        validarSenha(senha);
+        usuario.setSenhaHash(passwordEncoder.encode(senha));
+        usuario.setSenhaProvisoria(true);
+        return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public void trocarSenhaProvisoria(Long id, String novaSenha) {
+        Usuario usuario = buscar(id);
+
+        if (!usuario.isSenhaProvisoria()) {
+            throw new IllegalStateException(
+                    "Sua senha não é provisória.");
+        }
+
+        gravarNovaSenha(usuario, novaSenha,
+                "A nova senha precisa ser diferente da provisória.");
+    }
+
+    @Transactional
+    public void alterarSenha(Long id, String senhaAtual, String novaSenha) {
+        Usuario usuario = buscar(id);
+
+        if (senhaAtual == null
+                || !passwordEncoder.matches(senhaAtual, usuario.getSenhaHash())) {
+            throw new IllegalArgumentException(
+                    "A senha atual está incorreta.");
+        }
+
+        gravarNovaSenha(usuario, novaSenha,
+                "A nova senha precisa ser diferente da atual.");
+    }
+
+    private void gravarNovaSenha(Usuario usuario, String novaSenha, String mensagemRepetida) {
+        validarSenha(novaSenha);
+
+        if (passwordEncoder.matches(novaSenha, usuario.getSenhaHash())) {
+            throw new IllegalArgumentException(mensagemRepetida);
+        }
+
+        usuario.setSenhaHash(passwordEncoder.encode(novaSenha));
+        usuario.setSenhaProvisoria(false);
+        usuarioRepository.save(usuario);
     }
 
     private void exigirSuperadministrador(Long idOperador) {
