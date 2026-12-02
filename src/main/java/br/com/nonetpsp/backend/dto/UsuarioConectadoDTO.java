@@ -9,15 +9,19 @@ public record UsuarioConectadoDTO(
         String email,
         String nomeUsuario,
         NivelAcesso nivelAcesso,
-        boolean senhaProvisoria) {
+        boolean senhaProvisoria,
+        boolean segundoFatorConfigurado,
+        boolean segundoFatorConfirmado) {
 
-    public static UsuarioConectadoDTO de(Usuario usuario) {
+    public static UsuarioConectadoDTO de(Usuario usuario, boolean segundoFatorConfirmado) {
         return new UsuarioConectadoDTO(
                 usuario.getId(),
                 usuario.getNome(),
                 usuario.getEmail(),
                 usuario.getNomeUsuario(),
                 usuario.getNivelAcesso(),
-                usuario.isSenhaProvisoria());
+                usuario.isSenhaProvisoria(),
+                usuario.isSegundoFatorConfigurado(),
+                segundoFatorConfirmado);
     }
 }

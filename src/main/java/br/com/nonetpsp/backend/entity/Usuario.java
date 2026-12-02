@@ -36,6 +36,12 @@ public class Usuario {
     @Column(name = "senha_provisoria", nullable = false)
     private boolean senhaProvisoria = false;
 
+    @Column(name = "segredo_autenticador")
+    private String segredoAutenticador;
+
+    @Column(name = "ultimo_passo_autenticador")
+    private Long ultimoPassoAutenticador;
+
     @Column(name = "data_criacao", nullable = false, insertable = false, updatable = false)
     private LocalDateTime dataCriacao;
 
@@ -108,6 +114,26 @@ public class Usuario {
 
     public void setSenhaProvisoria(boolean senhaProvisoria) {
         this.senhaProvisoria = senhaProvisoria;
+    }
+
+    public String getSegredoAutenticador() {
+        return segredoAutenticador;
+    }
+
+    public void setSegredoAutenticador(String segredoAutenticador) {
+        this.segredoAutenticador = segredoAutenticador;
+    }
+
+    public Long getUltimoPassoAutenticador() {
+        return ultimoPassoAutenticador;
+    }
+
+    public void setUltimoPassoAutenticador(Long ultimoPassoAutenticador) {
+        this.ultimoPassoAutenticador = ultimoPassoAutenticador;
+    }
+
+    public boolean isSegundoFatorConfigurado() {
+        return segredoAutenticador != null;
     }
 
     public boolean isLiberado() {

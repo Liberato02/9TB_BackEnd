@@ -1,8 +1,10 @@
 package br.com.nonetpsp.backend.config.security;
 
 import br.com.nonetpsp.backend.repository.UsuarioRepository;
+import br.com.nonetpsp.backend.service.SegundoFatorService;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -24,7 +26,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            UsuarioRepository usuarioRepository) throws Exception {
+            UsuarioRepository usuarioRepository,
+            SegundoFatorService segundoFatorService) throws Exception {
 
         http
                 .csrf(csrf -> csrf.spa())
@@ -35,8 +38,18 @@ public class SecurityConfig {
                         .loginPage("/api/auth/entrar")
                         .usernameParameter("identificador")
                         .passwordParameter("senha")
-                        .successHandler((request, response, authentication) ->
-                                response.setStatus(HttpStatus.NO_CONTENT.value()))
+                        .successHandler((request, response, authentication) -> {
+                            HttpSession sessao = request.getSession();
+                            SegundoFatorSessao.recomecar(sessao);
+                            Long id = Long.valueOf(authentication.getName());
+
+                            if (segundoFatorService.computadorLembrado(
+                                    id, SegundoFatorSessao.tokenDoComputador(request))) {
+                                sessao.setAttribute(SegundoFatorSessao.CONFIRMADO, id);
+                            }
+
+                            response.setStatus(HttpStatus.NO_CONTENT.value());
+                        })
                         .failureHandler((request, response, exception) ->
                                 response.setStatus(exception instanceof AccountStatusException
                                         ? HttpStatus.LOCKED.value()
@@ -56,7 +69,10 @@ public class SecurityConfig {
                         AnonymousAuthenticationFilter.class)
                 .addFilterAfter(
                         new SenhaProvisoriaFilter(usuarioRepository),
-                        ContaAtivaFilter.class);
+                        ContaAtivaFilter.class)
+                .addFilterAfter(
+                        new SegundoFatorFilter(),
+                        SenhaProvisoriaFilter.class);
 
         return http.build();
     }
