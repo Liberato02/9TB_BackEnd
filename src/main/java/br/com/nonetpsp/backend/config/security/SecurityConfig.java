@@ -53,7 +53,10 @@ public class SecurityConfig {
                         .requestCache(new NullRequestCache()))
                 .addFilterAfter(
                         new ContaAtivaFilter(usuarioRepository),
-                        AnonymousAuthenticationFilter.class);
+                        AnonymousAuthenticationFilter.class)
+                .addFilterAfter(
+                        new SenhaProvisoriaFilter(usuarioRepository),
+                        ContaAtivaFilter.class);
 
         return http.build();
     }

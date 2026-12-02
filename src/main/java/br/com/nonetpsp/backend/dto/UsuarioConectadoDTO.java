@@ -8,7 +8,8 @@ public record UsuarioConectadoDTO(
         String nome,
         String email,
         String nomeUsuario,
-        NivelAcesso nivelAcesso) {
+        NivelAcesso nivelAcesso,
+        boolean senhaProvisoria) {
 
     public static UsuarioConectadoDTO de(Usuario usuario) {
         return new UsuarioConectadoDTO(
@@ -16,6 +17,7 @@ public record UsuarioConectadoDTO(
                 usuario.getNome(),
                 usuario.getEmail(),
                 usuario.getNomeUsuario(),
-                usuario.getNivelAcesso());
+                usuario.getNivelAcesso(),
+                usuario.isSenhaProvisoria());
     }
 }

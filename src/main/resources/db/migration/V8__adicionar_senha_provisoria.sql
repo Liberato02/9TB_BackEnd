@@ -1,0 +1,2 @@
+ALTER TABLE usuarios
+    ADD COLUMN senha_provisoria BOOLEAN NOT NULL DEFAULT FALSE;

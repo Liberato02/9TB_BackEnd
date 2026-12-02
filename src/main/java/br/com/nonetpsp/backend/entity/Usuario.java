@@ -33,6 +33,9 @@ public class Usuario {
     @Column(name = "bloqueado", nullable = false)
     private boolean bloqueado = false;
 
+    @Column(name = "senha_provisoria", nullable = false)
+    private boolean senhaProvisoria = false;
+
     @Column(name = "data_criacao", nullable = false, insertable = false, updatable = false)
     private LocalDateTime dataCriacao;
 
@@ -97,6 +100,14 @@ public class Usuario {
 
     public void setBloqueado(boolean bloqueado) {
         this.bloqueado = bloqueado;
+    }
+
+    public boolean isSenhaProvisoria() {
+        return senhaProvisoria;
+    }
+
+    public void setSenhaProvisoria(boolean senhaProvisoria) {
+        this.senhaProvisoria = senhaProvisoria;
     }
 
     public boolean isLiberado() {
