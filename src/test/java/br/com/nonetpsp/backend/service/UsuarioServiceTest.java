@@ -4,6 +4,7 @@ import br.com.nonetpsp.backend.dto.UsuarioCadastroDTO;
 import br.com.nonetpsp.backend.dto.UsuarioEdicaoDTO;
 import br.com.nonetpsp.backend.entity.NivelAcesso;
 import br.com.nonetpsp.backend.entity.Usuario;
+import br.com.nonetpsp.backend.repository.ComputadorLembradoRepository;
 import br.com.nonetpsp.backend.repository.UsuarioRepository;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +23,7 @@ class UsuarioServiceTest {
 
     private UsuarioRepository usuarioRepository;
     private PasswordEncoder passwordEncoder;
+    private ComputadorLembradoRepository computadorLembradoRepository;
     private UsuarioService usuarioService;
 
     @BeforeEach
@@ -29,10 +31,12 @@ class UsuarioServiceTest {
 
         usuarioRepository = mock(UsuarioRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
+        computadorLembradoRepository = mock(ComputadorLembradoRepository.class);
 
         usuarioService = new UsuarioService(
                 usuarioRepository,
-                passwordEncoder);
+                passwordEncoder,
+                computadorLembradoRepository);
 
         when(passwordEncoder.encode("senha-bem-longa")).thenReturn("hash");
         when(usuarioRepository.save(any(Usuario.class)))
@@ -275,6 +279,33 @@ class UsuarioServiceTest {
                 () -> usuarioService.alterarSenha(5L, "senha-errada-longa", "senha-bem-longa"));
 
         verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void deveZerarOSegundoFatorDeOutraPessoa() {
+
+        superadministrador(1L);
+        Usuario funcionario = usuario(5L, NivelAcesso.FUNCIONARIO);
+        funcionario.setSegredoAutenticador("SEGREDO");
+        funcionario.setUltimoPassoAutenticador(10L);
+        when(usuarioRepository.findById(5L)).thenReturn(Optional.of(funcionario));
+
+        Usuario resultado = usuarioService.zerarSegundoFator(1L, 5L);
+
+        assertFalse(resultado.isSegundoFatorConfigurado());
+        assertNull(resultado.getUltimoPassoAutenticador());
+        verify(computadorLembradoRepository).deleteByUsuarioId(5L);
+    }
+
+    @Test
+    void deveRecusarZerarOProprioSegundoFator() {
+
+        superadministrador(1L);
+
+        assertThrows(IllegalStateException.class,
+                () -> usuarioService.zerarSegundoFator(1L, 1L));
+
+        verify(computadorLembradoRepository, never()).deleteByUsuarioId(any());
     }
 
     private void superadministrador(Long id) {

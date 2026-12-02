@@ -4,6 +4,7 @@ import br.com.nonetpsp.backend.dto.UsuarioCadastroDTO;
 import br.com.nonetpsp.backend.dto.UsuarioEdicaoDTO;
 import br.com.nonetpsp.backend.entity.NivelAcesso;
 import br.com.nonetpsp.backend.entity.Usuario;
+import br.com.nonetpsp.backend.repository.ComputadorLembradoRepository;
 import br.com.nonetpsp.backend.repository.UsuarioRepository;
 
 import org.springframework.data.domain.Sort;
@@ -29,13 +30,16 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ComputadorLembradoRepository computadorLembradoRepository;
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            ComputadorLembradoRepository computadorLembradoRepository) {
 
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.computadorLembradoRepository = computadorLembradoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -198,6 +202,19 @@ public class UsuarioService {
         validarSenha(senha);
         usuario.setSenhaHash(passwordEncoder.encode(senha));
         usuario.setSenhaProvisoria(true);
+        return usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public Usuario zerarSegundoFator(Long idOperador, Long id) {
+        exigirSuperadministrador(idOperador);
+        Usuario usuario = buscar(id);
+        recusarPropriaConta(usuario, idOperador,
+                "Você não pode zerar o seu próprio segundo fator.");
+
+        usuario.setSegredoAutenticador(null);
+        usuario.setUltimoPassoAutenticador(null);
+        computadorLembradoRepository.deleteByUsuarioId(id);
         return usuarioRepository.save(usuario);
     }
 

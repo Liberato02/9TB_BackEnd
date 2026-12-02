@@ -97,6 +97,14 @@ public class UsuarioController {
                 operador(authentication), id, dados.senha()));
     }
 
+    @PostMapping("/{id}/zerar-segundo-fator")
+    public UsuarioDTO zerarSegundoFator(
+            Authentication authentication,
+            @PathVariable("id") Long id) {
+
+        return UsuarioDTO.de(usuarioService.zerarSegundoFator(operador(authentication), id));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> tratarDadoInvalido(
             IllegalArgumentException erro) {
