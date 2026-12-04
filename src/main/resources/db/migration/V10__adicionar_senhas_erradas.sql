@@ -1,0 +1,2 @@
+ALTER TABLE usuarios
+    ADD COLUMN senhas_erradas INTEGER NOT NULL DEFAULT 0;

@@ -33,6 +33,9 @@ public class Usuario {
     @Column(name = "bloqueado", nullable = false)
     private boolean bloqueado = false;
 
+    @Column(name = "senhas_erradas", nullable = false)
+    private int senhasErradas = 0;
+
     @Column(name = "senha_provisoria", nullable = false)
     private boolean senhaProvisoria = false;
 
@@ -106,6 +109,14 @@ public class Usuario {
 
     public void setBloqueado(boolean bloqueado) {
         this.bloqueado = bloqueado;
+    }
+
+    public int getSenhasErradas() {
+        return senhasErradas;
+    }
+
+    public void setSenhasErradas(int senhasErradas) {
+        this.senhasErradas = senhasErradas;
     }
 
     public boolean isSenhaProvisoria() {
