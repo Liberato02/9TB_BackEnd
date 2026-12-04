@@ -11,6 +11,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -72,6 +73,14 @@ class AutenticacaoProviderTest {
 
         assertThrows(BadCredentialsException.class,
                 () -> provider.authenticate(entrada("senha-errada")));
+    }
+
+    @Test
+    void deveAvisarUsuarioNaoEncontrado() {
+
+        assertThrows(UsernameNotFoundException.class,
+                () -> provider.authenticate(
+                        UsernamePasswordAuthenticationToken.unauthenticated("ninguem", "senha")));
     }
 
     private UsernamePasswordAuthenticationToken entrada(String senha) {

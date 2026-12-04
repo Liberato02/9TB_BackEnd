@@ -158,6 +158,7 @@ public class UsuarioService {
         }
 
         usuario.setBloqueado(false);
+        usuario.setSenhasErradas(0);
         return usuarioRepository.save(usuario);
     }
 

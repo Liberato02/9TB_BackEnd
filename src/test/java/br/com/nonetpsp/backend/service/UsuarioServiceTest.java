@@ -174,8 +174,10 @@ class UsuarioServiceTest {
         assertTrue(funcionario.isBloqueado());
         assertFalse(funcionario.isLiberado());
 
+        funcionario.setSenhasErradas(3);
         usuarioService.desbloquear(1L, 5L);
         assertTrue(funcionario.isLiberado());
+        assertEquals(0, funcionario.getSenhasErradas());
     }
 
     @Test
