@@ -9,6 +9,7 @@ public record UsuarioCadastroDTO(
         String email,
         String nomeUsuario,
         NivelAcesso nivelAcesso,
+        Long cargo,
         List<Long> setores,
         String senha) {
 }
