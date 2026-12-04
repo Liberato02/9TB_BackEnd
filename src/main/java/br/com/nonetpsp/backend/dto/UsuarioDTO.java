@@ -4,6 +4,8 @@ import br.com.nonetpsp.backend.entity.NivelAcesso;
 import br.com.nonetpsp.backend.entity.Usuario;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
 
 public record UsuarioDTO(
         Long id,
@@ -11,6 +13,7 @@ public record UsuarioDTO(
         String email,
         String nomeUsuario,
         NivelAcesso nivelAcesso,
+        List<SetorDTO> setores,
         String situacao,
         boolean senhaProvisoria,
         boolean segundoFatorConfigurado,
@@ -27,6 +30,11 @@ public record UsuarioDTO(
                 usuario.getEmail(),
                 usuario.getNomeUsuario(),
                 usuario.getNivelAcesso(),
+                usuario.getSetores()
+                        .stream()
+                        .map(SetorDTO::de)
+                        .sorted(Comparator.comparing(SetorDTO::id))
+                        .toList(),
                 situacao,
                 usuario.isSenhaProvisoria(),
                 usuario.isSegundoFatorConfigurado(),

@@ -3,8 +3,10 @@ package br.com.nonetpsp.backend.service;
 import br.com.nonetpsp.backend.dto.UsuarioCadastroDTO;
 import br.com.nonetpsp.backend.dto.UsuarioEdicaoDTO;
 import br.com.nonetpsp.backend.entity.NivelAcesso;
+import br.com.nonetpsp.backend.entity.Setor;
 import br.com.nonetpsp.backend.entity.Usuario;
 import br.com.nonetpsp.backend.repository.ComputadorLembradoRepository;
+import br.com.nonetpsp.backend.repository.SetorRepository;
 import br.com.nonetpsp.backend.repository.UsuarioRepository;
 
 import org.springframework.data.domain.Sort;
@@ -14,10 +16,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class UsuarioService {
@@ -31,15 +35,18 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final ComputadorLembradoRepository computadorLembradoRepository;
+    private final SetorRepository setorRepository;
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
-            ComputadorLembradoRepository computadorLembradoRepository) {
+            ComputadorLembradoRepository computadorLembradoRepository,
+            SetorRepository setorRepository) {
 
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.computadorLembradoRepository = computadorLembradoRepository;
+        this.setorRepository = setorRepository;
     }
 
     @Transactional(readOnly = true)
@@ -90,6 +97,12 @@ public class UsuarioService {
         return usuarioRepository.findAll(Sort.by("nome"));
     }
 
+    @Transactional(readOnly = true)
+    public List<Setor> listarSetores(Long idOperador) {
+        exigirSuperadministrador(idOperador);
+        return setorRepository.findAll(Sort.by("id"));
+    }
+
     @Transactional
     public Usuario cadastrar(Long idOperador, UsuarioCadastroDTO dados) {
         exigirSuperadministrador(idOperador);
@@ -100,7 +113,8 @@ public class UsuarioService {
                 dados.nome(),
                 dados.email(),
                 dados.nomeUsuario(),
-                dados.nivelAcesso());
+                dados.nivelAcesso(),
+                dados.setores());
 
         validarSenha(dados.senha());
         usuario.setSenhaHash(passwordEncoder.encode(dados.senha()));
@@ -126,7 +140,8 @@ public class UsuarioService {
                 dados.nome(),
                 dados.email(),
                 dados.nomeUsuario(),
-                dados.nivelAcesso());
+                dados.nivelAcesso(),
+                dados.setores());
 
         return usuarioRepository.save(usuario);
     }
@@ -283,7 +298,8 @@ public class UsuarioService {
             String nome,
             String email,
             String nomeUsuario,
-            NivelAcesso nivelAcesso) {
+            NivelAcesso nivelAcesso,
+            List<Long> idsSetores) {
 
         String nomeLimpo = limparNome(nome);
         String emailLimpo = limparEmail(email);
@@ -297,6 +313,13 @@ public class UsuarioService {
         if (nivelAcesso == null) {
             throw new IllegalArgumentException(
                     "Escolha o nível de acesso.");
+        }
+
+        Set<Setor> setores = buscarSetores(idsSetores);
+
+        if (nivelAcesso == NivelAcesso.FUNCIONARIO && setores.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Escolha pelo menos um setor.");
         }
 
         if (emailLimpo != null && pertenceAOutro(
@@ -315,6 +338,27 @@ public class UsuarioService {
         usuario.setEmail(emailLimpo);
         usuario.setNomeUsuario(nomeUsuarioLimpo);
         usuario.setNivelAcesso(nivelAcesso);
+        usuario.setSetores(setores);
+    }
+
+    private Set<Setor> buscarSetores(List<Long> idsSetores) {
+        if (idsSetores == null || idsSetores.isEmpty()) {
+            return new HashSet<>();
+        }
+
+        Set<Long> idsUnicos = new HashSet<>(idsSetores);
+
+        if (idsUnicos.contains(null)) {
+            throw new IllegalArgumentException("Setor inválido.");
+        }
+
+        List<Setor> setores = setorRepository.findAllById(idsUnicos);
+
+        if (setores.size() != idsUnicos.size()) {
+            throw new IllegalArgumentException("Setor inválido.");
+        }
+
+        return new HashSet<>(setores);
     }
 
     private boolean pertenceAOutro(Optional<Usuario> encontrado, Usuario usuario) {
