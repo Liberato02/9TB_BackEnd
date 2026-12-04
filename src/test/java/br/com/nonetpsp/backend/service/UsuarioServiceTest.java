@@ -3,8 +3,10 @@ package br.com.nonetpsp.backend.service;
 import br.com.nonetpsp.backend.dto.UsuarioCadastroDTO;
 import br.com.nonetpsp.backend.dto.UsuarioEdicaoDTO;
 import br.com.nonetpsp.backend.entity.NivelAcesso;
+import br.com.nonetpsp.backend.entity.Setor;
 import br.com.nonetpsp.backend.entity.Usuario;
 import br.com.nonetpsp.backend.repository.ComputadorLembradoRepository;
+import br.com.nonetpsp.backend.repository.SetorRepository;
 import br.com.nonetpsp.backend.repository.UsuarioRepository;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +15,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.StreamSupport;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,6 +28,7 @@ class UsuarioServiceTest {
     private UsuarioRepository usuarioRepository;
     private PasswordEncoder passwordEncoder;
     private ComputadorLembradoRepository computadorLembradoRepository;
+    private SetorRepository setorRepository;
     private UsuarioService usuarioService;
 
     @BeforeEach
@@ -32,11 +37,21 @@ class UsuarioServiceTest {
         usuarioRepository = mock(UsuarioRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
         computadorLembradoRepository = mock(ComputadorLembradoRepository.class);
+        setorRepository = mock(SetorRepository.class);
 
         usuarioService = new UsuarioService(
                 usuarioRepository,
                 passwordEncoder,
-                computadorLembradoRepository);
+                computadorLembradoRepository,
+                setorRepository);
+
+        when(setorRepository.findAllById(any())).thenAnswer(invocacao -> {
+            Iterable<Long> ids = invocacao.getArgument(0);
+            return StreamSupport.stream(ids.spliterator(), false)
+                    .filter(id -> id >= 1 && id <= 4)
+                    .map(this::setor)
+                    .toList();
+        });
 
         when(passwordEncoder.encode("senha-bem-longa")).thenReturn("hash");
         when(usuarioRepository.save(any(Usuario.class)))
@@ -105,6 +120,7 @@ class UsuarioServiceTest {
                 " Bruno@Exemplo.com.br ",
                 " bruno.lima ",
                 NivelAcesso.FUNCIONARIO,
+                List.of(1L, 2L, 2L),
                 "senha-bem-longa"));
 
         assertEquals("Bruno Lima", usuario.getNome());
@@ -114,6 +130,59 @@ class UsuarioServiceTest {
         assertEquals(NivelAcesso.FUNCIONARIO, usuario.getNivelAcesso());
         assertTrue(usuario.isLiberado());
         assertTrue(usuario.isSenhaProvisoria());
+        assertEquals(2, usuario.getSetores().size());
+    }
+
+    @Test
+    void deveRecusarFuncionarioSemSetor() {
+
+        superadministrador(1L);
+
+        assertThrows(IllegalArgumentException.class, () -> usuarioService.cadastrar(
+                1L, cadastro("bruno@exemplo.com.br", NivelAcesso.FUNCIONARIO, List.of())));
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void deveAceitarAdministradorSemSetor() {
+
+        superadministrador(1L);
+
+        Usuario usuario = usuarioService.cadastrar(
+                1L, cadastro("bruno@exemplo.com.br", NivelAcesso.ADMINISTRADOR, null));
+
+        assertTrue(usuario.getSetores().isEmpty());
+    }
+
+    @Test
+    void deveRecusarSetorInexistente() {
+
+        superadministrador(1L);
+
+        assertThrows(IllegalArgumentException.class, () -> usuarioService.cadastrar(
+                1L, cadastro("bruno@exemplo.com.br", NivelAcesso.FUNCIONARIO, List.of(1L, 99L))));
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void deveTrocarOsSetoresNaEdicao() {
+
+        superadministrador(1L);
+        Usuario funcionario = usuario(5L, NivelAcesso.FUNCIONARIO);
+        funcionario.getSetores().add(setor(1L));
+        when(usuarioRepository.findById(5L)).thenReturn(Optional.of(funcionario));
+
+        Usuario editado = usuarioService.editar(1L, 5L, new UsuarioEdicaoDTO(
+                "Pessoa 5",
+                "pessoa5@exemplo.com.br",
+                null,
+                NivelAcesso.FUNCIONARIO,
+                List.of(3L)));
+
+        assertEquals(1, editado.getSetores().size());
+        assertEquals(3L, editado.getSetores().iterator().next().getId());
     }
 
     @Test
@@ -160,7 +229,8 @@ class UsuarioServiceTest {
                         "Ana Souza",
                         "pessoa1@exemplo.com.br",
                         null,
-                        NivelAcesso.ADMINISTRADOR)));
+                        NivelAcesso.ADMINISTRADOR,
+                        List.of())));
     }
 
     @Test
@@ -325,11 +395,27 @@ class UsuarioServiceTest {
     }
 
     private UsuarioCadastroDTO cadastro(String email) {
+        return cadastro(email, NivelAcesso.FUNCIONARIO, List.of(1L));
+    }
+
+    private UsuarioCadastroDTO cadastro(
+            String email,
+            NivelAcesso nivelAcesso,
+            List<Long> setores) {
+
         return new UsuarioCadastroDTO(
                 "Bruno Lima",
                 email,
                 null,
-                NivelAcesso.FUNCIONARIO,
+                nivelAcesso,
+                setores,
                 "senha-bem-longa");
+    }
+
+    private Setor setor(Long id) {
+        Setor setor = new Setor();
+        ReflectionTestUtils.setField(setor, "id", id);
+        ReflectionTestUtils.setField(setor, "nome", "Setor " + id);
+        return setor;
     }
 }

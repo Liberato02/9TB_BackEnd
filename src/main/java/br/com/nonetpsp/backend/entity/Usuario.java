@@ -2,6 +2,8 @@ package br.com.nonetpsp.backend.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "usuarios")
@@ -26,6 +28,13 @@ public class Usuario {
     @Enumerated(EnumType.STRING)
     @Column(name = "nivel_acesso", nullable = false)
     private NivelAcesso nivelAcesso;
+
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(
+            name = "usuario_setores",
+            joinColumns = @JoinColumn(name = "usuario_id"),
+            inverseJoinColumns = @JoinColumn(name = "setor_id"))
+    private Set<Setor> setores = new HashSet<>();
 
     @Column(name = "ativo", nullable = false)
     private boolean ativo = true;
@@ -93,6 +102,15 @@ public class Usuario {
 
     public void setNivelAcesso(NivelAcesso nivelAcesso) {
         this.nivelAcesso = nivelAcesso;
+    }
+
+    public Set<Setor> getSetores() {
+        return setores;
+    }
+
+    public void setSetores(Set<Setor> setores) {
+        this.setores.clear();
+        this.setores.addAll(setores);
     }
 
     public boolean isAtivo() {
