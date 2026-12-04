@@ -2,9 +2,11 @@ package br.com.nonetpsp.backend.service;
 
 import br.com.nonetpsp.backend.dto.UsuarioCadastroDTO;
 import br.com.nonetpsp.backend.dto.UsuarioEdicaoDTO;
+import br.com.nonetpsp.backend.entity.Cargo;
 import br.com.nonetpsp.backend.entity.NivelAcesso;
 import br.com.nonetpsp.backend.entity.Setor;
 import br.com.nonetpsp.backend.entity.Usuario;
+import br.com.nonetpsp.backend.repository.CargoRepository;
 import br.com.nonetpsp.backend.repository.ComputadorLembradoRepository;
 import br.com.nonetpsp.backend.repository.SetorRepository;
 import br.com.nonetpsp.backend.repository.UsuarioRepository;
@@ -29,6 +31,7 @@ class UsuarioServiceTest {
     private PasswordEncoder passwordEncoder;
     private ComputadorLembradoRepository computadorLembradoRepository;
     private SetorRepository setorRepository;
+    private CargoRepository cargoRepository;
     private UsuarioService usuarioService;
 
     @BeforeEach
@@ -38,12 +41,21 @@ class UsuarioServiceTest {
         passwordEncoder = mock(PasswordEncoder.class);
         computadorLembradoRepository = mock(ComputadorLembradoRepository.class);
         setorRepository = mock(SetorRepository.class);
+        cargoRepository = mock(CargoRepository.class);
 
         usuarioService = new UsuarioService(
                 usuarioRepository,
                 passwordEncoder,
                 computadorLembradoRepository,
-                setorRepository);
+                setorRepository,
+                cargoRepository);
+
+        when(cargoRepository.findById(any())).thenAnswer(invocacao -> {
+            Long id = invocacao.getArgument(0);
+            return id >= 1 && id <= 6
+                    ? Optional.of(cargo(id))
+                    : Optional.empty();
+        });
 
         when(setorRepository.findAllById(any())).thenAnswer(invocacao -> {
             Iterable<Long> ids = invocacao.getArgument(0);
@@ -120,6 +132,7 @@ class UsuarioServiceTest {
                 " Bruno@Exemplo.com.br ",
                 " bruno.lima ",
                 NivelAcesso.FUNCIONARIO,
+                2L,
                 List.of(1L, 2L, 2L),
                 "senha-bem-longa"));
 
@@ -131,6 +144,29 @@ class UsuarioServiceTest {
         assertTrue(usuario.isLiberado());
         assertTrue(usuario.isSenhaProvisoria());
         assertEquals(2, usuario.getSetores().size());
+        assertEquals(2L, usuario.getCargo().getId());
+    }
+
+    @Test
+    void deveRecusarFuncionarioSemCargo() {
+
+        superadministrador(1L);
+
+        assertThrows(IllegalArgumentException.class, () -> usuarioService.cadastrar(
+                1L, cadastro("bruno@exemplo.com.br", NivelAcesso.FUNCIONARIO, null, List.of(1L))));
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void deveRecusarCargoInexistente() {
+
+        superadministrador(1L);
+
+        assertThrows(IllegalArgumentException.class, () -> usuarioService.cadastrar(
+                1L, cadastro("bruno@exemplo.com.br", NivelAcesso.FUNCIONARIO, 99L, List.of(1L))));
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
     }
 
     @Test
@@ -139,20 +175,21 @@ class UsuarioServiceTest {
         superadministrador(1L);
 
         assertThrows(IllegalArgumentException.class, () -> usuarioService.cadastrar(
-                1L, cadastro("bruno@exemplo.com.br", NivelAcesso.FUNCIONARIO, List.of())));
+                1L, cadastro("bruno@exemplo.com.br", NivelAcesso.FUNCIONARIO, 1L, List.of())));
 
         verify(usuarioRepository, never()).save(any(Usuario.class));
     }
 
     @Test
-    void deveAceitarAdministradorSemSetor() {
+    void deveAceitarSuperadministradorSemSetorESemCargo() {
 
         superadministrador(1L);
 
         Usuario usuario = usuarioService.cadastrar(
-                1L, cadastro("bruno@exemplo.com.br", NivelAcesso.ADMINISTRADOR, null));
+                1L, cadastro("bruno@exemplo.com.br", NivelAcesso.SUPERADMINISTRADOR, null, null));
 
         assertTrue(usuario.getSetores().isEmpty());
+        assertNull(usuario.getCargo());
     }
 
     @Test
@@ -161,7 +198,7 @@ class UsuarioServiceTest {
         superadministrador(1L);
 
         assertThrows(IllegalArgumentException.class, () -> usuarioService.cadastrar(
-                1L, cadastro("bruno@exemplo.com.br", NivelAcesso.FUNCIONARIO, List.of(1L, 99L))));
+                1L, cadastro("bruno@exemplo.com.br", NivelAcesso.FUNCIONARIO, 1L, List.of(1L, 99L))));
 
         verify(usuarioRepository, never()).save(any(Usuario.class));
     }
@@ -179,6 +216,7 @@ class UsuarioServiceTest {
                 "pessoa5@exemplo.com.br",
                 null,
                 NivelAcesso.FUNCIONARIO,
+                1L,
                 List.of(3L)));
 
         assertEquals(1, editado.getSetores().size());
@@ -188,8 +226,8 @@ class UsuarioServiceTest {
     @Test
     void deveRecusarCadastroPorQuemNaoESuperadministrador() {
 
-        Usuario administrador = usuario(2L, NivelAcesso.ADMINISTRADOR);
-        when(usuarioRepository.findById(2L)).thenReturn(Optional.of(administrador));
+        Usuario funcionario = usuario(2L, NivelAcesso.FUNCIONARIO);
+        when(usuarioRepository.findById(2L)).thenReturn(Optional.of(funcionario));
 
         assertThrows(AccessDeniedException.class, () -> usuarioService.cadastrar(
                 2L, cadastro("bruno@exemplo.com.br")));
@@ -229,8 +267,9 @@ class UsuarioServiceTest {
                         "Ana Souza",
                         "pessoa1@exemplo.com.br",
                         null,
-                        NivelAcesso.ADMINISTRADOR,
-                        List.of())));
+                        NivelAcesso.FUNCIONARIO,
+                        1L,
+                        List.of(1L))));
     }
 
     @Test
@@ -395,12 +434,13 @@ class UsuarioServiceTest {
     }
 
     private UsuarioCadastroDTO cadastro(String email) {
-        return cadastro(email, NivelAcesso.FUNCIONARIO, List.of(1L));
+        return cadastro(email, NivelAcesso.FUNCIONARIO, 1L, List.of(1L));
     }
 
     private UsuarioCadastroDTO cadastro(
             String email,
             NivelAcesso nivelAcesso,
+            Long cargo,
             List<Long> setores) {
 
         return new UsuarioCadastroDTO(
@@ -408,8 +448,16 @@ class UsuarioServiceTest {
                 email,
                 null,
                 nivelAcesso,
+                cargo,
                 setores,
                 "senha-bem-longa");
+    }
+
+    private Cargo cargo(Long id) {
+        Cargo cargo = new Cargo();
+        ReflectionTestUtils.setField(cargo, "id", id);
+        ReflectionTestUtils.setField(cargo, "nome", "Cargo " + id);
+        return cargo;
     }
 
     private Setor setor(Long id) {

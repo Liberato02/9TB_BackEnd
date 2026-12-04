@@ -1,5 +1,6 @@
 package br.com.nonetpsp.backend.controller;
 
+import br.com.nonetpsp.backend.dto.CargoDTO;
 import br.com.nonetpsp.backend.dto.NovaSenhaDTO;
 import br.com.nonetpsp.backend.dto.SetorDTO;
 import br.com.nonetpsp.backend.dto.UsuarioCadastroDTO;
@@ -32,6 +33,14 @@ public class UsuarioController {
         return usuarioService.listar(operador(authentication))
                 .stream()
                 .map(UsuarioDTO::de)
+                .toList();
+    }
+
+    @GetMapping("/cargos")
+    public List<CargoDTO> listarCargos(Authentication authentication) {
+        return usuarioService.listarCargos(operador(authentication))
+                .stream()
+                .map(CargoDTO::de)
                 .toList();
     }
 

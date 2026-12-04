@@ -9,5 +9,6 @@ public record UsuarioEdicaoDTO(
         String email,
         String nomeUsuario,
         NivelAcesso nivelAcesso,
+        Long cargo,
         List<Long> setores) {
 }

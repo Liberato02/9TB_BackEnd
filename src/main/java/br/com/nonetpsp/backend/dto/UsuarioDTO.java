@@ -13,6 +13,7 @@ public record UsuarioDTO(
         String email,
         String nomeUsuario,
         NivelAcesso nivelAcesso,
+        CargoDTO cargo,
         List<SetorDTO> setores,
         String situacao,
         boolean senhaProvisoria,
@@ -30,6 +31,7 @@ public record UsuarioDTO(
                 usuario.getEmail(),
                 usuario.getNomeUsuario(),
                 usuario.getNivelAcesso(),
+                usuario.getCargo() == null ? null : CargoDTO.de(usuario.getCargo()),
                 usuario.getSetores()
                         .stream()
                         .map(SetorDTO::de)

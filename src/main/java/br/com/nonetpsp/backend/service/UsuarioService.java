@@ -2,9 +2,11 @@ package br.com.nonetpsp.backend.service;
 
 import br.com.nonetpsp.backend.dto.UsuarioCadastroDTO;
 import br.com.nonetpsp.backend.dto.UsuarioEdicaoDTO;
+import br.com.nonetpsp.backend.entity.Cargo;
 import br.com.nonetpsp.backend.entity.NivelAcesso;
 import br.com.nonetpsp.backend.entity.Setor;
 import br.com.nonetpsp.backend.entity.Usuario;
+import br.com.nonetpsp.backend.repository.CargoRepository;
 import br.com.nonetpsp.backend.repository.ComputadorLembradoRepository;
 import br.com.nonetpsp.backend.repository.SetorRepository;
 import br.com.nonetpsp.backend.repository.UsuarioRepository;
@@ -36,17 +38,20 @@ public class UsuarioService {
     private final PasswordEncoder passwordEncoder;
     private final ComputadorLembradoRepository computadorLembradoRepository;
     private final SetorRepository setorRepository;
+    private final CargoRepository cargoRepository;
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
             ComputadorLembradoRepository computadorLembradoRepository,
-            SetorRepository setorRepository) {
+            SetorRepository setorRepository,
+            CargoRepository cargoRepository) {
 
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.computadorLembradoRepository = computadorLembradoRepository;
         this.setorRepository = setorRepository;
+        this.cargoRepository = cargoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -103,6 +108,12 @@ public class UsuarioService {
         return setorRepository.findAll(Sort.by("id"));
     }
 
+    @Transactional(readOnly = true)
+    public List<Cargo> listarCargos(Long idOperador) {
+        exigirSuperadministrador(idOperador);
+        return cargoRepository.findAll(Sort.by("id"));
+    }
+
     @Transactional
     public Usuario cadastrar(Long idOperador, UsuarioCadastroDTO dados) {
         exigirSuperadministrador(idOperador);
@@ -114,6 +125,7 @@ public class UsuarioService {
                 dados.email(),
                 dados.nomeUsuario(),
                 dados.nivelAcesso(),
+                dados.cargo(),
                 dados.setores());
 
         validarSenha(dados.senha());
@@ -141,6 +153,7 @@ public class UsuarioService {
                 dados.email(),
                 dados.nomeUsuario(),
                 dados.nivelAcesso(),
+                dados.cargo(),
                 dados.setores());
 
         return usuarioRepository.save(usuario);
@@ -299,6 +312,7 @@ public class UsuarioService {
             String email,
             String nomeUsuario,
             NivelAcesso nivelAcesso,
+            Long idCargo,
             List<Long> idsSetores) {
 
         String nomeLimpo = limparNome(nome);
@@ -313,6 +327,13 @@ public class UsuarioService {
         if (nivelAcesso == null) {
             throw new IllegalArgumentException(
                     "Escolha o nível de acesso.");
+        }
+
+        Cargo cargo = buscarCargo(idCargo);
+
+        if (nivelAcesso == NivelAcesso.FUNCIONARIO && cargo == null) {
+            throw new IllegalArgumentException(
+                    "Escolha o cargo.");
         }
 
         Set<Setor> setores = buscarSetores(idsSetores);
@@ -338,7 +359,18 @@ public class UsuarioService {
         usuario.setEmail(emailLimpo);
         usuario.setNomeUsuario(nomeUsuarioLimpo);
         usuario.setNivelAcesso(nivelAcesso);
+        usuario.setCargo(cargo);
         usuario.setSetores(setores);
+    }
+
+    private Cargo buscarCargo(Long idCargo) {
+        if (idCargo == null) {
+            return null;
+        }
+
+        return cargoRepository.findById(idCargo)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Cargo inválido."));
     }
 
     private Set<Setor> buscarSetores(List<Long> idsSetores) {
